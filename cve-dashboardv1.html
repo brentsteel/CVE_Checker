@@ -1,0 +1,928 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>CVE Intelligence Dashboard</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.2/babel.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;500;600;700&family=Syne:wght@400;600;700;800&display=swap" rel="stylesheet"/>
+<style>
+:root{
+  --bg:#080b10;--surface:#0d1117;--surface2:#111820;--surface3:#162030;
+  --border:#1a2535;--border2:#223040;
+  --text:#c8d8ea;--text2:#5d7a96;--text3:#2e4a62;
+  --accent:#00c8f0;--accent2:#0099bb;
+  --red:#ff3355;--red-bg:rgba(255,51,85,.1);--red-border:rgba(255,51,85,.25);
+  --amber:#ffaa00;--amber-bg:rgba(255,170,0,.1);--amber-border:rgba(255,170,0,.25);
+  --green:#00e676;--green-bg:rgba(0,230,118,.08);--green-border:rgba(0,230,118,.22);
+  --cisco:#00bceb;--palo:#ff5c2b;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--text);font-family:'JetBrains Mono',monospace;font-size:13px;min-height:100vh;overflow-x:hidden}
+body::after{content:'';position:fixed;inset:0;background:repeating-linear-gradient(0deg,transparent,transparent 2px,rgba(0,0,0,.025) 2px,rgba(0,0,0,.025) 4px);pointer-events:none;z-index:9999}
+body::before{content:'';position:fixed;inset:0;background:radial-gradient(ellipse 70% 50% at 15% 0%,rgba(0,200,240,.05) 0%,transparent 55%),radial-gradient(ellipse 50% 40% at 85% 100%,rgba(0,153,187,.04) 0%,transparent 50%);pointer-events:none;z-index:0}
+#root{position:relative;z-index:1}
+.hdr{display:flex;align-items:center;justify-content:space-between;padding:0 28px;height:56px;border-bottom:1px solid var(--border);background:rgba(8,11,16,.95);backdrop-filter:blur(16px);position:sticky;top:0;z-index:100}
+.hdr-brand{display:flex;align-items:center;gap:14px}
+.logo{width:34px;height:34px;border:1.5px solid var(--accent);display:flex;align-items:center;justify-content:center;font-family:'Syne',sans-serif;font-weight:800;font-size:13px;color:var(--accent);letter-spacing:-1px;position:relative}
+.logo::before{content:'';position:absolute;inset:-4px;border:1px solid rgba(0,200,240,.15)}
+.brand-text{font-family:'Syne',sans-serif;font-weight:800;font-size:15px;letter-spacing:.5px}
+.brand-sub{font-size:10px;color:var(--text2);letter-spacing:1.5px;text-transform:uppercase;margin-top:1px}
+.hdr-right{display:flex;align-items:center;gap:10px}
+.live{display:flex;align-items:center;gap:6px;font-size:10px;color:var(--green);letter-spacing:1.5px;text-transform:uppercase}
+.live-dot{width:6px;height:6px;border-radius:50%;background:var(--green);animation:blink 2s infinite}
+@keyframes blink{0%,100%{opacity:1;box-shadow:0 0 0 0 rgba(0,230,118,.5)}50%{opacity:.6;box-shadow:0 0 0 5px transparent}}
+.syncing .live-dot{background:var(--amber);animation:blink .6s infinite}
+.syncing .live{color:var(--amber)}
+.tabs{display:flex;border-bottom:1px solid var(--border);background:var(--surface);padding:0 28px;gap:2px}
+.tab{padding:14px 18px;font-size:10px;letter-spacing:1.5px;text-transform:uppercase;color:var(--text3);cursor:pointer;border-bottom:2px solid transparent;transition:all .15s}
+.tab:hover{color:var(--text2)}
+.tab.on{color:var(--accent);border-bottom-color:var(--accent)}
+.tab-badge{display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;background:var(--red-bg);border:1px solid var(--red-border);color:var(--red);font-size:9px;margin-left:6px}
+.main{padding:22px 28px;max-width:1700px}
+.btn{padding:7px 13px;border:1px solid var(--border2);background:var(--surface2);color:var(--text2);font-family:'JetBrains Mono',monospace;font-size:11px;cursor:pointer;transition:all .15s;letter-spacing:.5px;white-space:nowrap}
+.btn:hover{border-color:var(--accent);color:var(--accent);background:rgba(0,200,240,.05)}
+.btn.pri{border-color:var(--accent);color:var(--accent);background:rgba(0,200,240,.08)}
+.btn.pri:hover{background:rgba(0,200,240,.14)}
+.btn.red{border-color:var(--red-border);color:var(--red)}
+.btn.red:hover{background:var(--red-bg)}
+.btn.sm{padding:4px 9px;font-size:10px}
+.btn:disabled{opacity:.4;cursor:not-allowed}
+.stats{display:grid;grid-template-columns:repeat(6,1fr);gap:10px;margin-bottom:22px}
+.scard{background:var(--surface);border:1px solid var(--border);padding:14px 16px;position:relative;overflow:hidden}
+.scard::after{content:'';position:absolute;top:0;left:0;right:0;height:2px}
+.scard.t::after{background:var(--accent)}.scard.r::after{background:var(--red)}
+.scard.a::after{background:var(--amber)}.scard.g::after{background:var(--green)}
+.scard.c::after{background:var(--cisco)}.scard.p::after{background:var(--palo)}
+.scard-lbl{font-size:10px;color:var(--text2);letter-spacing:1px;text-transform:uppercase;margin-bottom:8px}
+.scard-val{font-family:'Syne',sans-serif;font-size:30px;font-weight:800;line-height:1}
+.scard.r .scard-val{color:var(--red)}.scard.a .scard-val{color:var(--amber)}
+.scard.g .scard-val{color:var(--green)}.scard.t .scard-val{color:var(--accent)}
+.scard.c .scard-val{color:var(--cisco)}.scard.p .scard-val{color:var(--palo)}
+.scard-sub{font-size:10px;color:var(--text3);margin-top:4px}
+.filters{display:flex;gap:8px;margin-bottom:16px;flex-wrap:wrap;align-items:center}
+.flabel{font-size:10px;color:var(--text3);letter-spacing:1px;text-transform:uppercase}
+select,input[type=text],input[type=password],input[type=number],input[type=date]{background:var(--surface);border:1px solid var(--border2);color:var(--text);font-family:'JetBrains Mono',monospace;font-size:11px;padding:7px 10px;outline:none;transition:border-color .15s}
+select:focus,input:focus{border-color:var(--accent)}
+select option{background:var(--surface2)}
+input[type=text]{min-width:200px}
+.rag{display:inline-flex;align-items:center;gap:5px;padding:3px 8px;font-size:10px;letter-spacing:1px;font-weight:600;text-transform:uppercase;white-space:nowrap}
+.rag.RED{background:var(--red-bg);color:var(--red);border:1px solid var(--red-border)}
+.rag.AMBER{background:var(--amber-bg);color:var(--amber);border:1px solid var(--amber-border)}
+.rag.GREEN{background:var(--green-bg);color:var(--green);border:1px solid var(--green-border)}
+.rag.NA{background:var(--surface2);color:var(--text3);border:1px solid var(--border)}
+.rdot{width:5px;height:5px;border-radius:50%}
+.rag.RED .rdot{background:var(--red)}.rag.AMBER .rdot{background:var(--amber)}
+.rag.GREEN .rdot{background:var(--green)}.rag.NA .rdot{background:var(--text3)}
+.vbadge{display:inline-block;padding:2px 7px;font-size:10px;letter-spacing:.5px;font-weight:600}
+.vbadge.cisco{background:rgba(0,188,235,.12);color:var(--cisco);border:1px solid rgba(0,188,235,.28)}
+.vbadge.palo{background:rgba(255,92,43,.1);color:var(--palo);border:1px solid rgba(255,92,43,.28)}
+.twrap{background:var(--surface);border:1px solid var(--border);overflow:hidden}
+.thead{padding:9px 14px;border-bottom:1px solid var(--border);background:var(--surface2)}
+.trow{padding:11px 14px;border-bottom:1px solid var(--border);transition:background .1s;align-items:center;animation:fadein .25s ease}
+.trow:hover{background:var(--surface2)}
+.trow:last-child{border-bottom:none}
+.trow.clickable{cursor:pointer}
+.cve-grid{display:grid;grid-template-columns:145px 80px 115px 1fr 58px 108px 78px 95px 140px;gap:0}
+.est-grid{display:grid;grid-template-columns:90px 135px 160px 175px 95px 110px 90px 1fr;gap:0}
+.th{font-size:10px;color:var(--text3);letter-spacing:1px;text-transform:uppercase}
+@keyframes fadein{from{opacity:0;transform:translateY(3px)}to{opacity:1;transform:none}}
+.cve-id{color:var(--accent);font-weight:600;font-size:12px}
+.cvss-hi{color:var(--red);font-weight:700;font-family:'Syne',sans-serif}
+.cvss-md{color:var(--amber);font-weight:700;font-family:'Syne',sans-serif}
+.cvss-lo{color:var(--green);font-weight:700;font-family:'Syne',sans-serif}
+.dold{color:var(--red)}.dmid{color:var(--amber)}.dnew{color:var(--green)}
+.desc{font-size:11px;color:var(--text2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.empty{padding:40px;text-align:center;color:var(--text3);font-size:12px;letter-spacing:.5px}
+.chip{display:inline-block;padding:2px 6px;font-size:9px;letter-spacing:.5px;margin:1px}
+.chip.exploit{background:rgba(255,51,85,.1);color:var(--red);border:1px solid var(--red-border)}
+.chip.nopatch{background:rgba(255,170,0,.1);color:var(--amber);border:1px solid var(--amber-border)}
+.chip.override{background:rgba(255,170,0,.08);color:var(--amber);border:1px solid var(--amber-border)}
+.chip.nvd{background:rgba(0,200,240,.08);color:var(--accent);border:1px solid rgba(0,200,240,.2)}
+.chip.manual{background:rgba(0,230,118,.06);color:var(--green);border:1px solid var(--green-border)}
+.overlay{position:fixed;inset:0;background:rgba(0,0,0,.75);display:flex;align-items:center;justify-content:center;z-index:200;backdrop-filter:blur(6px);animation:fadein .2s}
+.modal{background:var(--surface);border:1px solid var(--border2);padding:26px;width:580px;max-height:88vh;overflow-y:auto;position:relative}
+.modal.wide{width:660px}
+.modal-title{font-family:'Syne',sans-serif;font-size:17px;font-weight:700;margin-bottom:18px;color:var(--accent)}
+.xbtn{position:absolute;top:14px;right:14px;background:none;border:none;color:var(--text2);font-size:20px;cursor:pointer;line-height:1;padding:4px 8px}
+.xbtn:hover{color:var(--text)}
+.fgrid{display:grid;grid-template-columns:1fr 1fr;gap:11px}
+.ffield{display:flex;flex-direction:column;gap:5px}
+.ffield.full{grid-column:1/-1}
+.flbl{font-size:10px;color:var(--text2);letter-spacing:1px;text-transform:uppercase}
+.ffield input,.ffield select,.ffield textarea{background:var(--surface2);border:1px solid var(--border2);color:var(--text);font-family:'JetBrains Mono',monospace;font-size:12px;padding:8px 10px;outline:none;width:100%}
+.ffield textarea{resize:vertical;min-height:70px}
+.ffield input:focus,.ffield select:focus,.ffield textarea:focus{border-color:var(--accent)}
+.mactions{display:flex;gap:8px;margin-top:18px;justify-content:flex-end}
+.dgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px}
+.ditem{background:var(--surface2);padding:10px 12px;border:1px solid var(--border)}
+.dlbl{font-size:10px;color:var(--text3);letter-spacing:1px;text-transform:uppercase;margin-bottom:3px}
+.dval{font-size:13px;color:var(--text)}
+.adevice{background:var(--surface2);border:1px solid var(--border);padding:8px 12px;font-size:11px;color:var(--text2);display:flex;justify-content:space-between;align-items:center;margin-bottom:5px}
+.panel{background:var(--surface);border:1px solid var(--border);padding:22px;margin-bottom:18px}
+.ptitle{font-family:'Syne',sans-serif;font-size:14px;font-weight:700;margin-bottom:18px;color:var(--text);display:flex;align-items:center;gap:8px}
+.ptitle::before{content:'//';color:var(--accent)}
+.api-row{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:20px}
+.api-card{background:var(--surface);border:1px solid var(--border);padding:14px 16px;display:flex;align-items:center;gap:12px;flex:1;min-width:200px}
+.api-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0}
+.api-dot.ok{background:var(--green);box-shadow:0 0 6px var(--green)}
+.api-dot.err{background:var(--red)}
+.api-dot.pend{background:var(--amber);animation:blink .8s infinite}
+.api-name{font-size:11px;font-weight:600;color:var(--text)}
+.api-detail{font-size:10px;color:var(--text3);margin-top:2px}
+.prog-wrap{background:var(--surface);border:1px solid var(--border);padding:14px 16px;margin-bottom:14px}
+.prog-bar-bg{background:var(--bg);height:4px;margin-top:8px}
+.prog-bar-fill{height:4px;background:var(--accent);transition:width .4s ease}
+.prog-label{font-size:10px;color:var(--text2);letter-spacing:.5px}
+.prog-status{font-size:10px;color:var(--text3);margin-top:4px}
+.tgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+.tcard{background:var(--surface2);border:1px solid var(--border);padding:16px}
+.tcard-title{font-family:'Syne',sans-serif;font-weight:700;font-size:14px;margin-bottom:4px}
+.tcard-sub{font-size:11px;color:var(--text2);margin-bottom:14px}
+.trow-inp{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+.tlbl{font-size:11px;color:var(--text2);min-width:130px}
+input[type=number]{width:75px}
+.toast-wrap{position:fixed;bottom:24px;right:24px;z-index:500;display:flex;flex-direction:column;gap:8px}
+.toast{padding:10px 16px;background:var(--surface2);border:1px solid var(--border2);font-size:11px;color:var(--text);animation:fadein .2s ease;display:flex;align-items:center;gap:8px}
+.toast.ok{border-color:var(--green-border);color:var(--green)}
+.toast.err{border-color:var(--red-border);color:var(--red)}
+.toast.warn{border-color:var(--amber-border);color:var(--amber)}
+::-webkit-scrollbar{width:5px;height:5px}
+::-webkit-scrollbar-track{background:var(--bg)}
+::-webkit-scrollbar-thumb{background:var(--border2)}
+.tag{display:inline-block;padding:2px 6px;font-size:10px;background:var(--surface3);color:var(--text2);border:1px solid var(--border);margin:1px}
+.sync-log{background:var(--bg);border:1px solid var(--border);padding:12px;max-height:200px;overflow-y:auto;font-size:10px;color:var(--text3);font-family:'JetBrains Mono',monospace;line-height:1.9}
+.sync-log .lok{color:var(--green)}.sync-log .lwarn{color:var(--amber)}
+.sync-log .lerr{color:var(--red)}.sync-log .linfo{color:var(--accent)}
+.warn-banner{background:var(--surface);border:1px solid var(--amber-border);padding:14px 18px;margin-bottom:18px;display:flex;align-items:center;gap:12px}
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel">
+const {useState,useEffect,useMemo,useRef} = React;
+
+/* ─── STORAGE ─── */
+const LS={
+  get:(k,d)=>{try{const v=localStorage.getItem(k);return v?JSON.parse(v):d;}catch{return d;}},
+  set:(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));}catch{}}
+};
+const K={estate:'cve_estate',cves:'cve_data',thresh:'cve_thresholds',lastSync:'cve_last_sync',nvdKey:'cve_nvd_key',log:'cve_sync_log'};
+
+/* ─── CPE MAP: model → NVD product keyword ─── */
+const CPE={
+  cisco:{
+    'ASA 5505':'adaptive_security_appliance_software',
+    'ASA 5506-X':'adaptive_security_appliance_software',
+    'ASA 5508-X':'adaptive_security_appliance_software',
+    'ASA 5512-X':'adaptive_security_appliance_software',
+    'ASA 5515-X':'adaptive_security_appliance_software',
+    'ASA 5516-X':'adaptive_security_appliance_software',
+    'ASA 5525-X':'adaptive_security_appliance_software',
+    'ASA 5545-X':'adaptive_security_appliance_software',
+    'ASA 5555-X':'adaptive_security_appliance_software',
+    'FTD 1010':'firepower_threat_defense',
+    'FTD 1120':'firepower_threat_defense',
+    'FTD 1140':'firepower_threat_defense',
+    'FTD 2110':'firepower_threat_defense',
+    'FTD 2120':'firepower_threat_defense',
+    'FTD 2130':'firepower_threat_defense',
+    'FTD 2140':'firepower_threat_defense',
+    'Catalyst 9200':'ios_xe','Catalyst 9300':'ios_xe',
+    'Catalyst 9400':'ios_xe','Catalyst 9500':'ios_xe','Catalyst 9600':'ios_xe',
+    'ISR 1100':'ios_xe','ISR 4221':'ios_xe','ISR 4321':'ios_xe',
+    'ISR 4331':'ios_xe','ISR 4351':'ios_xe','ISR 4431':'ios_xe','ISR 4451':'ios_xe',
+    'Nexus 3000':'nx-os','Nexus 5000':'nx-os','Nexus 7000':'nx-os',
+    'Nexus 9000':'nx-os','Nexus 9336C':'nx-os','Nexus 93180YC':'nx-os',
+    'Firepower 4100':'firepower_management_center','Firepower 9300':'firepower_management_center',
+  },
+  palo:{
+    'PA-220':'pan-os','PA-820':'pan-os','PA-850':'pan-os',
+    'PA-3220':'pan-os','PA-3250':'pan-os','PA-3260':'pan-os',
+    'PA-5220':'pan-os','PA-5250':'pan-os','PA-5260':'pan-os','PA-5280':'pan-os',
+    'PA-7050':'pan-os','PA-7080':'pan-os',
+    'Panorama M-200':'panorama','Panorama M-600':'panorama',
+    'VM-Series':'pan-os','CN-Series':'pan-os',
+  }
+};
+
+const NVD='https://services.nvd.nist.gov/rest/json/cves/2.0';
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+
+/* ─── NVD FETCH ─── */
+async function nvdFetch(model,vendor,version,apiKey,onLog){
+  const product=CPE[vendor]?.[model];
+  if(!product){onLog('warn',`No CPE mapping for "${model}" — skipping`);return[];}
+  const vendorStr=vendor==='cisco'?'cisco':'paloaltonetworks';
+  const kw=`${vendorStr} ${product.replace(/_/g,' ')}`;
+  onLog('info',`Query NVD: "${kw}"`);
+  try{
+    const url=new URL(NVD);
+    url.searchParams.set('keywordSearch',kw);
+    url.searchParams.set('resultsPerPage','100');
+    const hdrs=apiKey?{apiKey}:{};
+    const res=await fetch(url.toString(),{headers:hdrs});
+    if(!res.ok) throw new Error(`HTTP ${res.status} ${res.statusText}`);
+    const data=await res.json();
+    const vulns=data.vulnerabilities||[];
+    onLog('ok',`${model}: ${vulns.length} CVEs returned`);
+    return vulns.map(v=>parseCve(v,vendor,model,version));
+  }catch(e){
+    onLog('err',`${model}: ${e.message}`);
+    return[];
+  }
+}
+
+function parseCve(item,vendor,model,version){
+  const c=item.cve;
+  const id=c.id;
+  const desc=c.descriptions?.find(d=>d.lang==='en')?.value||'';
+  const m=c.metrics||{};
+  const m31=m.cvssMetricV31?.[0];
+  const m30=m.cvssMetricV30?.[0];
+  const m2=m.cvssMetricV2?.[0];
+  let cvss=0,vector='NETWORK';
+  if(m31){cvss=m31.cvssData.baseScore;vector=m31.cvssData.attackVector||'NETWORK';}
+  else if(m30){cvss=m30.cvssData.baseScore;vector=m30.cvssData.attackVector||'NETWORK';}
+  else if(m2){cvss=m2.cvssData.baseScore;vector=m2.cvssData.accessVector||'NETWORK';}
+  const published=(c.published||'').slice(0,10);
+  const refs=(c.references||[]).map(r=>r.url);
+  const patch_available=refs.some(u=>/advisory|patch|update|fix|release|bulletin/i.test(u));
+  const exploited=!!c.cisaExploitAdd;
+  return{
+    id,vendor,cvss,published,
+    title:desc.slice(0,120)+(desc.length>120?'…':''),
+    description:desc,
+    affected_models:[model],affected_versions:[version],
+    vector:vector.replace(/^AV:/i,''),
+    patch_available,exploited,
+    mitigation:refs[0]||'',
+    override_rag:null,source:'nvd',
+    last_fetched:new Date().toISOString()
+  };
+}
+
+/* ─── RAG ─── */
+const daysSince=d=>d?Math.floor((Date.now()-new Date(d).getTime())/86400000):999;
+const calcRag=(cve,th)=>{
+  if(cve.override_rag) return cve.override_rag;
+  if(!cve.published) return 'NA';
+  const d=daysSince(cve.published);const s=cve.cvss;
+  if(s>=th.redCvss||d>=th.redDays) return'RED';
+  if(s>=th.amberCvss||d>=th.amberDays) return'AMBER';
+  return'GREEN';
+};
+const DEF_THRESH={redCvss:9.0,amberCvss:7.0,redDays:30,amberDays:14};
+
+/* ─── SMALL COMPONENTS ─── */
+function Rag({v}){return <span className={`rag ${v||'NA'}`}><span className="rdot"/>{v||'N/A'}</span>;}
+function VB({v}){return <span className={`vbadge ${v}`}>{v==='cisco'?'CISCO':'PALO ALTO'}</span>;}
+function Toasts({list}){return <div className="toast-wrap">{list.map(t=><div key={t.id} className={`toast ${t.type}`}>{t.msg}</div>)}</div>;}
+
+/* ─── CVE DETAIL ─── */
+function CveDetail({cve,estate,thresh,onClose,onOverride}){
+  const rag=calcRag(cve,thresh);
+  const days=daysSince(cve.published);
+  const affected=estate.filter(d=>d.vendor===cve.vendor&&cve.affected_models?.includes(d.model)&&cve.affected_versions?.includes(d.version));
+  return(
+    <div className="overlay" onClick={e=>e.target===e.currentTarget&&onClose()}>
+      <div className="modal" onClick={e=>e.stopPropagation()}>
+        <button className="xbtn" onClick={onClose}>×</button>
+        <div className="modal-title">{cve.id}</div>
+        <div style={{display:'flex',gap:6,flexWrap:'wrap',marginBottom:14}}>
+          <VB v={cve.vendor}/><Rag v={rag}/>
+          {cve.exploited&&<span className="chip exploit">EXPLOITED IN WILD</span>}
+          {!cve.patch_available&&<span className="chip nopatch">NO PATCH</span>}
+          {cve.override_rag&&<span className="chip override">MANUAL OVERRIDE</span>}
+          <span className={`chip ${cve.source==='nvd'?'nvd':'manual'}`}>{cve.source==='nvd'?'NVD':'MANUAL'}</span>
+        </div>
+        <div style={{fontSize:13,color:'var(--text)',marginBottom:10,lineHeight:1.6}}>{cve.title}</div>
+        <div style={{fontSize:11,color:'var(--text2)',marginBottom:16,lineHeight:1.8}}>{cve.description}</div>
+        <div className="dgrid">
+          <div className="ditem"><div className="dlbl">CVSS Score</div>
+            <div style={{fontFamily:'Syne',fontWeight:800,fontSize:22,color:cve.cvss>=9?'var(--red)':cve.cvss>=7?'var(--amber)':'var(--green)'}}>{cve.cvss||'N/A'}</div>
+          </div>
+          <div className="ditem"><div className="dlbl">Published</div>
+            <div className="dval">{cve.published} <span style={{color:'var(--text3)',fontSize:11}}>({days}d ago)</span></div>
+          </div>
+          <div className="ditem"><div className="dlbl">Attack Vector</div><div className="dval">{cve.vector||'—'}</div></div>
+          <div className="ditem"><div className="dlbl">Patch Available</div>
+            <div className="dval" style={{color:cve.patch_available?'var(--green)':'var(--red)'}}>{cve.patch_available?'YES':'NO'}</div>
+          </div>
+        </div>
+        {cve.mitigation&&(
+          <div style={{background:'var(--surface2)',border:'1px solid var(--border)',padding:'11px 13px',marginBottom:14}}>
+            <div className="dlbl" style={{marginBottom:5}}>Reference / Mitigation Link</div>
+            <div style={{fontSize:11,color:'var(--accent)',lineHeight:1.7,wordBreak:'break-all'}}>
+              <a href={cve.mitigation} target="_blank" style={{color:'var(--accent)'}}>{cve.mitigation}</a>
+            </div>
+          </div>
+        )}
+        <div style={{fontSize:10,color:'var(--text3)',letterSpacing:'1px',textTransform:'uppercase',marginBottom:8}}>
+          Affected Estate Devices ({affected.length})
+        </div>
+        {affected.length===0&&<div style={{color:'var(--text3)',fontSize:11,marginBottom:12,padding:'8px 0'}}>No matching devices currently in estate</div>}
+        {affected.map(d=>(
+          <div className="adevice" key={d.id}>
+            <span style={{color:'var(--accent)'}}>{d.hostname}</span>
+            <span style={{color:'var(--text3)',margin:'0 8px'}}>({d.model})</span>
+            <div style={{marginLeft:'auto',display:'flex',gap:6}}><span className="tag">{d.version}</span><span className="tag">{d.site}</span></div>
+          </div>
+        ))}
+        <div style={{marginTop:16,paddingTop:16,borderTop:'1px solid var(--border)'}}>
+          <div style={{fontSize:10,color:'var(--text3)',letterSpacing:'1px',textTransform:'uppercase',marginBottom:8}}>Manual RAG Override</div>
+          <div style={{display:'flex',gap:8,flexWrap:'wrap'}}>
+            {['RED','AMBER','GREEN'].map(r=>(
+              <button key={r} className={`btn sm ${cve.override_rag===r?'pri':''}`}
+                style={{borderColor:r==='RED'?'var(--red)':r==='AMBER'?'var(--amber)':'var(--green)',color:r==='RED'?'var(--red)':r==='AMBER'?'var(--amber)':'var(--green)'}}
+                onClick={()=>onOverride(cve.id,cve.override_rag===r?null:r)}>{r}</button>
+            ))}
+            {cve.override_rag&&<button className="btn sm" onClick={()=>onOverride(cve.id,null)}>Clear Override</button>}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* ─── ADD DEVICE ─── */
+function AddDevice({onClose,onAdd}){
+  const [f,setF]=useState({vendor:'cisco',model:'',type:'Firewall',version:'',site:'',hostname:''});
+  const s=(k,v)=>setF(p=>({...p,[k]:v}));
+  const models={cisco:Object.keys(CPE.cisco),palo:Object.keys(CPE.palo)};
+  const submit=()=>{if(!f.model||!f.version||!f.hostname){alert('Model, version and hostname required');return;}onAdd({...f,id:Date.now().toString()});onClose();};
+  return(
+    <div className="overlay" onClick={e=>e.target===e.currentTarget&&onClose()}>
+      <div className="modal" onClick={e=>e.stopPropagation()}>
+        <button className="xbtn" onClick={onClose}>×</button>
+        <div className="modal-title">Add Device to Estate</div>
+        <div className="fgrid">
+          <div className="ffield"><span className="flbl">Vendor</span>
+            <select value={f.vendor} onChange={e=>s('vendor',e.target.value)}>
+              <option value="cisco">Cisco</option><option value="palo">Palo Alto</option>
+            </select>
+          </div>
+          <div className="ffield"><span className="flbl">Device Type</span>
+            <select value={f.type} onChange={e=>s('type',e.target.value)}>
+              {['Firewall','NGFW','Router','Switch','Management','Load Balancer','VPN Concentrator'].map(t=><option key={t}>{t}</option>)}
+            </select>
+          </div>
+          <div className="ffield full"><span className="flbl">Model</span>
+            <select value={f.model} onChange={e=>s('model',e.target.value)}>
+              <option value="">— Select model —</option>
+              {models[f.vendor].map(m=><option key={m}>{m}</option>)}
+            </select>
+          </div>
+          <div className="ffield"><span className="flbl">Software Version</span>
+            <input placeholder={f.vendor==='cisco'?'e.g. 9.16.3':'e.g. PAN-OS 10.2.4'} value={f.version} onChange={e=>s('version',e.target.value)}/>
+          </div>
+          <div className="ffield"><span className="flbl">Hostname</span>
+            <input placeholder="e.g. fw-lon-01" value={f.hostname} onChange={e=>s('hostname',e.target.value)}/>
+          </div>
+          <div className="ffield full"><span className="flbl">Site / Location</span>
+            <input placeholder="e.g. London-HQ" value={f.site} onChange={e=>s('site',e.target.value)}/>
+          </div>
+        </div>
+        <div style={{marginTop:12,padding:'10px 12px',background:'var(--surface2)',border:'1px solid var(--border)',fontSize:10,color:'var(--text3)',lineHeight:1.9}}>
+          After adding, go to <span style={{color:'var(--accent)'}}>API / Sync</span> tab to fetch CVEs from NVD for this model.
+        </div>
+        <div className="mactions">
+          <button className="btn" onClick={onClose}>Cancel</button>
+          <button className="btn pri" onClick={submit}>Add Device</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* ─── ADD CVE ─── */
+function AddCve({onClose,onAdd}){
+  const [f,setF]=useState({id:'',vendor:'cisco',cvss:'',published:'',title:'',description:'',affected_models:'',affected_versions:'',vector:'NETWORK',patch_available:true,exploited:false,mitigation:''});
+  const s=(k,v)=>setF(p=>({...p,[k]:v}));
+  const submit=()=>{
+    if(!f.id||!f.cvss||!f.title){alert('CVE ID, CVSS and title required');return;}
+    onAdd({...f,cvss:parseFloat(f.cvss)||0,source:'manual',
+      affected_models:f.affected_models.split(',').map(x=>x.trim()).filter(Boolean),
+      affected_versions:f.affected_versions.split(',').map(x=>x.trim()).filter(Boolean),
+      override_rag:null,last_fetched:new Date().toISOString()});
+    onClose();
+  };
+  return(
+    <div className="overlay" onClick={e=>e.target===e.currentTarget&&onClose()}>
+      <div className="modal wide" onClick={e=>e.stopPropagation()}>
+        <button className="xbtn" onClick={onClose}>×</button>
+        <div className="modal-title">Add CVE Manually</div>
+        <div className="fgrid">
+          <div className="ffield"><span className="flbl">CVE ID</span><input placeholder="CVE-2024-XXXXX" value={f.id} onChange={e=>s('id',e.target.value)}/></div>
+          <div className="ffield"><span className="flbl">Vendor</span>
+            <select value={f.vendor} onChange={e=>s('vendor',e.target.value)}><option value="cisco">Cisco</option><option value="palo">Palo Alto</option></select>
+          </div>
+          <div className="ffield"><span className="flbl">CVSS Score (0–10)</span><input type="number" min="0" max="10" step="0.1" placeholder="9.8" value={f.cvss} onChange={e=>s('cvss',e.target.value)}/></div>
+          <div className="ffield"><span className="flbl">Published Date</span><input type="date" value={f.published} onChange={e=>s('published',e.target.value)}/></div>
+          <div className="ffield full"><span className="flbl">Title</span><input placeholder="Short title" value={f.title} onChange={e=>s('title',e.target.value)}/></div>
+          <div className="ffield full"><span className="flbl">Description</span><textarea placeholder="Full CVE description" value={f.description} onChange={e=>s('description',e.target.value)}/></div>
+          <div className="ffield full"><span className="flbl">Affected Models (comma-separated)</span><input placeholder="ASA 5516-X, FTD 2140" value={f.affected_models} onChange={e=>s('affected_models',e.target.value)}/></div>
+          <div className="ffield full"><span className="flbl">Affected Versions (comma-separated)</span><input placeholder="9.16.3, 7.0.5" value={f.affected_versions} onChange={e=>s('affected_versions',e.target.value)}/></div>
+          <div className="ffield"><span className="flbl">Attack Vector</span>
+            <select value={f.vector} onChange={e=>s('vector',e.target.value)}>
+              {['NETWORK','LOCAL','PHYSICAL','ADJACENT'].map(v=><option key={v}>{v}</option>)}
+            </select>
+          </div>
+          <div className="ffield" style={{flexDirection:'row',alignItems:'center',gap:20,paddingTop:20}}>
+            <label style={{display:'flex',gap:6,alignItems:'center',cursor:'pointer',fontSize:11,color:'var(--text2)'}}>
+              <input type="checkbox" checked={f.patch_available} onChange={e=>s('patch_available',e.target.checked)}/> Patch Available
+            </label>
+            <label style={{display:'flex',gap:6,alignItems:'center',cursor:'pointer',fontSize:11,color:'var(--text2)'}}>
+              <input type="checkbox" checked={f.exploited} onChange={e=>s('exploited',e.target.checked)}/> Exploited
+            </label>
+          </div>
+          <div className="ffield full"><span className="flbl">Reference / Mitigation URL</span><input placeholder="https://..." value={f.mitigation} onChange={e=>s('mitigation',e.target.value)}/></div>
+        </div>
+        <div className="mactions">
+          <button className="btn" onClick={onClose}>Cancel</button>
+          <button className="btn pri" onClick={submit}>Add CVE</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* ─── CSV IMPORT ─── */
+function CsvImport({type,onClose,onImport}){
+  const [csv,setCsv]=useState('');
+  const tmpl=type==='estate'
+    ?`vendor,model,type,version,site,hostname\ncisco,ASA 5516-X,Firewall,9.16.3,London-HQ,fw-lon-01\npalo,PA-3260,NGFW,PAN-OS 10.1.9,Manchester,pa-man-01`
+    :`id,vendor,cvss,published,title,affected_models,affected_versions,patch_available,exploited,mitigation\nCVE-2024-99999,cisco,9.8,2024-10-01,Example vuln,ASA 5516-X,9.16.3,true,false,https://example.com`;
+  const doImport=()=>{
+    const lines=csv.trim().split('\n').filter(Boolean);
+    if(lines.length<2){alert('Need header row + at least one data row');return;}
+    const hdrs=lines[0].split(',').map(h=>h.trim());
+    const rows=lines.slice(1).map(line=>{const vals=line.split(',').map(v=>v.trim());const o={};hdrs.forEach((h,i)=>o[h]=vals[i]||'');return o;});
+    onImport(rows);onClose();
+  };
+  return(
+    <div className="overlay" onClick={e=>e.target===e.currentTarget&&onClose()}>
+      <div className="modal wide" onClick={e=>e.stopPropagation()}>
+        <button className="xbtn" onClick={onClose}>×</button>
+        <div className="modal-title">CSV Import — {type==='estate'?'Estate Devices':'CVEs'}</div>
+        <div style={{fontSize:11,color:'var(--text2)',marginBottom:10}}>Paste CSV below. First row = headers.</div>
+        <textarea style={{width:'100%',background:'var(--bg)',border:'1px solid var(--border2)',color:'var(--text)',fontFamily:'JetBrains Mono',fontSize:11,padding:10,minHeight:140,outline:'none',resize:'vertical'}}
+          value={csv} onChange={e=>setCsv(e.target.value)} placeholder={tmpl}/>
+        <div style={{marginTop:10}}>
+          <div style={{fontSize:10,color:'var(--text3)',marginBottom:5,letterSpacing:'1px',textTransform:'uppercase'}}>Format Template</div>
+          <pre style={{fontSize:9,color:'var(--text3)',background:'var(--bg)',padding:10,overflow:'auto',border:'1px solid var(--border)',lineHeight:1.9}}>{tmpl}</pre>
+        </div>
+        {type==='estate'&&<div style={{fontSize:10,color:'var(--text3)',marginTop:8,lineHeight:1.9}}>
+          vendor = <em>cisco</em> or <em>palo</em> · After import, use API/Sync tab to fetch CVEs for new devices.
+        </div>}
+        <div className="mactions">
+          <button className="btn" onClick={onClose}>Cancel</button>
+          <button className="btn pri" onClick={doImport}>Import</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* ─── APP ─── */
+function App(){
+  const [tab,setTab]=useState('dashboard');
+  const [estate,setEstate]=useState(()=>LS.get(K.estate,[]));
+  const [cves,setCves]=useState(()=>LS.get(K.cves,[]));
+  const [thresh,setThresh]=useState(()=>LS.get(K.thresh,DEF_THRESH));
+  const [nvdKey,setNvdKey]=useState(()=>LS.get(K.nvdKey,''));
+  const [lastSync,setLastSync]=useState(()=>LS.get(K.lastSync,null));
+  const [syncLog,setSyncLog]=useState(()=>LS.get(K.log,[]));
+  const [syncing,setSyncing]=useState(false);
+  const [prog,setProg]=useState({done:0,total:0,label:''});
+  const [toasts,setToasts]=useState([]);
+  const [selCve,setSelCve]=useState(null);
+  const [modal,setModal]=useState(null); // 'addDevice'|'addCve'|'csvEstate'|'csvCve'
+  const [fVendor,setFVendor]=useState('all');
+  const [fRag,setFRag]=useState('all');
+  const [fModel,setFModel]=useState('all');
+  const [fVersion,setFVersion]=useState('all');
+  const [fSearch,setFSearch]=useState('');
+  const logRef=useRef(null);
+
+  // Persist
+  useEffect(()=>LS.set(K.estate,estate),[estate]);
+  useEffect(()=>LS.set(K.cves,cves),[cves]);
+  useEffect(()=>LS.set(K.thresh,thresh),[thresh]);
+  useEffect(()=>LS.set(K.nvdKey,nvdKey),[nvdKey]);
+  useEffect(()=>LS.set(K.log,syncLog.slice(-300)),[syncLog]);
+  useEffect(()=>{if(logRef.current)logRef.current.scrollTop=logRef.current.scrollHeight;},[syncLog]);
+
+  const toast=(msg,type='ok',ms=3500)=>{
+    const id=Date.now();setToasts(t=>[...t,{id,msg,type}]);
+    setTimeout(()=>setToasts(t=>t.filter(x=>x.id!==id)),ms);
+  };
+  const addLog=(level,msg)=>{
+    const ts=new Date().toTimeString().slice(0,8);
+    setSyncLog(l=>[...l,{ts,level,msg}]);
+  };
+
+  /* NVD SYNC */
+  const syncNvd=async(targets)=>{
+    if(syncing)return;
+    const devs=targets||estate;
+    if(!devs.length){toast('No devices to sync','warn');return;}
+    setSyncing(true);
+    addLog('info','════════ NVD Sync Started ════════');
+    const rate=nvdKey?700:6500;
+    setProg({done:0,total:devs.length,label:'Starting…'});
+    let all=[];
+    for(let i=0;i<devs.length;i++){
+      const d=devs[i];
+      setProg({done:i,total:devs.length,label:`${d.hostname} (${d.model})`});
+      const results=await nvdFetch(d.model,d.vendor,d.version,nvdKey,(lv,msg)=>addLog(lv,msg));
+      all=[...all,...results];
+      if(i<devs.length-1) await sleep(rate);
+    }
+    setProg({done:devs.length,total:devs.length,label:'Merging results…'});
+
+    // Merge: same CVE ID across different devices → union affected_models/versions
+    const merged={};
+    all.forEach(c=>{
+      if(!merged[c.id]) merged[c.id]={...c};
+      else{
+        merged[c.id].affected_models=[...new Set([...merged[c.id].affected_models,...c.affected_models])];
+        merged[c.id].affected_versions=[...new Set([...merged[c.id].affected_versions,...c.affected_versions])];
+      }
+    });
+
+    setCves(prev=>{
+      // Preserve manual entries and overrides
+      const manualIds=new Set(prev.filter(p=>p.source==='manual').map(p=>p.id));
+      const overrides={};prev.forEach(p=>{if(p.override_rag)overrides[p.id]=p.override_rag;});
+      const nvdList=Object.values(merged).filter(c=>!manualIds.has(c.id)).map(c=>({...c,override_rag:overrides[c.id]||null}));
+      const manuals=prev.filter(p=>p.source==='manual');
+      const out=[...manuals,...nvdList];
+      addLog('ok',`Merged: ${out.length} total CVEs (${nvdList.length} NVD, ${manuals.length} manual)`);
+      return out;
+    });
+
+    const now=new Date().toISOString();
+    setLastSync(now);LS.set(K.lastSync,now);
+    addLog('info','════════ Sync Complete ════════');
+    setSyncing(false);setProg({done:0,total:0,label:''});
+    toast('NVD sync complete — CVEs updated');
+  };
+
+  const handleOverride=(id,val)=>{
+    setCves(prev=>prev.map(c=>c.id===id?{...c,override_rag:val}:c));
+    setSelCve(c=>c?{...c,override_rag:val}:c);
+    toast(val?`Override: ${id} → ${val}`:'Override cleared','warn');
+  };
+
+  const addDevice=d=>{setEstate(p=>[...p,d]);toast(`Device added: ${d.hostname}`);};
+  const delDevice=id=>{setEstate(p=>p.filter(d=>d.id!==id));toast('Device removed','warn');};
+  const addCve=c=>{
+    setCves(p=>{if(p.find(x=>x.id===c.id)){toast('CVE ID already exists','err');return p;}
+    toast(`CVE added: ${c.id}`);return[...p,c];});
+  };
+  const csvEstate=rows=>{
+    const devs=rows.map((r,i)=>({id:Date.now()+i+'',vendor:r.vendor||'cisco',model:r.model||'',type:r.type||'Unknown',version:r.version||'',site:r.site||'',hostname:r.hostname||`device-${i}`}));
+    setEstate(p=>[...p,...devs]);toast(`${devs.length} devices imported`);
+  };
+  const csvCve=rows=>{
+    const fresh=rows.map(r=>({id:r.id,vendor:r.vendor||'cisco',cvss:parseFloat(r.cvss)||0,published:r.published||'',title:r.title||r.id,description:r.description||'',affected_models:(r.affected_models||'').split(';').map(s=>s.trim()).filter(Boolean),affected_versions:(r.affected_versions||'').split(';').map(s=>s.trim()).filter(Boolean),vector:r.vector||'NETWORK',patch_available:r.patch_available==='true',exploited:r.exploited==='true',mitigation:r.mitigation||'',override_rag:null,source:'manual',last_fetched:new Date().toISOString()}));
+    setCves(prev=>{const ex=new Set(prev.map(c=>c.id));const n=fresh.filter(c=>!ex.has(c.id));toast(`${n.length} CVEs imported (${fresh.length-n.length} skipped)`);return[...prev,...n];});
+  };
+
+  const clearAll=()=>{
+    if(!confirm('Clear ALL data from localStorage? This cannot be undone.'))return;
+    Object.values(K).forEach(k=>localStorage.removeItem(k));
+    setEstate([]);setCves([]);setThresh(DEF_THRESH);setLastSync(null);setSyncLog([]);
+    toast('All data cleared','warn');
+  };
+
+  /* DERIVED */
+  const allModels=useMemo(()=>[...new Set(estate.map(d=>d.model))].sort(),[estate]);
+  const allVersions=useMemo(()=>[...new Set(estate.map(d=>d.version))].sort(),[estate]);
+  const enriched=useMemo(()=>cves.map(c=>({...c,rag:calcRag(c,thresh),days:c.published?daysSince(c.published):null,hit:estate.filter(d=>d.vendor===c.vendor&&c.affected_models?.includes(d.model)&&c.affected_versions?.includes(d.version)).length})),[cves,estate,thresh]);
+  const filtered=useMemo(()=>enriched.filter(c=>{
+    if(fVendor!=='all'&&c.vendor!==fVendor)return false;
+    if(fRag!=='all'&&c.rag!==fRag)return false;
+    if(fModel!=='all'&&!c.affected_models?.includes(fModel))return false;
+    if(fVersion!=='all'&&!c.affected_versions?.includes(fVersion))return false;
+    if(fSearch){const q=fSearch.toLowerCase();if(!c.id.toLowerCase().includes(q)&&!c.title?.toLowerCase().includes(q))return false;}
+    return true;
+  }).sort((a,b)=>{const r={RED:0,AMBER:1,GREEN:2,NA:3};return(r[a.rag]??3)-(r[b.rag]??3)||b.cvss-a.cvss;}),[enriched,fVendor,fRag,fModel,fVersion,fSearch]);
+
+  const st=useMemo(()=>({
+    total:enriched.length,red:enriched.filter(c=>c.rag==='RED').length,
+    amber:enriched.filter(c=>c.rag==='AMBER').length,green:enriched.filter(c=>c.rag==='GREEN').length,
+    cisco:enriched.filter(c=>c.vendor==='cisco').length,palo:enriched.filter(c=>c.vendor==='palo').length
+  }),[enriched]);
+
+  const est=useMemo(()=>{
+    const exp=new Set();
+    enriched.forEach(c=>estate.filter(d=>d.vendor===c.vendor&&c.affected_models?.includes(d.model)&&c.affected_versions?.includes(d.version)).forEach(d=>exp.add(d.id)));
+    return{cisco:estate.filter(d=>d.vendor==='cisco').length,palo:estate.filter(d=>d.vendor==='palo').length,sites:[...new Set(estate.map(d=>d.site))].length,exposed:exp.size};
+  },[estate,enriched]);
+
+  const cc=s=>s>=9?'cvss-hi':s>=7?'cvss-md':'cvss-lo';
+  const dc=d=>d>=30?'dold':d>=14?'dmid':'dnew';
+
+  return(
+    <div>
+      {/* HEADER */}
+      <header className="hdr">
+        <div className="hdr-brand">
+          <div className="logo">CV</div>
+          <div><div className="brand-text">CVE INTELLIGENCE</div><div className="brand-sub">Cisco · Palo Alto · NVD Live</div></div>
+        </div>
+        <div className="hdr-right">
+          <div className={`live ${syncing?'syncing':''}`}><div className="live-dot"/>{syncing?'SYNCING NVD…':'NVD CONNECTED'}</div>
+          {lastSync&&<span style={{fontSize:10,color:'var(--text3)'}}>Synced: {new Date(lastSync).toLocaleString('en-GB',{dateStyle:'short',timeStyle:'short'})}</span>}
+          <button className="btn red sm" onClick={clearAll}>⚠ Clear Data</button>
+        </div>
+      </header>
+
+      {/* TABS */}
+      <div className="tabs">
+        {[{k:'dashboard',l:'Dashboard',b:st.red>0?st.red:null},{k:'estate',l:'Estate'},{k:'api',l:'API / Sync'},{k:'thresholds',l:'Thresholds'}].map(({k,l,b})=>(
+          <div key={k} className={`tab ${tab===k?'on':''}`} onClick={()=>setTab(k)}>
+            {l}{b!=null&&<span className="tab-badge">{b}</span>}
+          </div>
+        ))}
+      </div>
+
+      <div className="main">
+
+        {/* ── DASHBOARD ── */}
+        {tab==='dashboard'&&<>
+          <div className="stats">
+            <div className="scard t"><div className="scard-lbl">Total CVEs</div><div className="scard-val">{st.total}</div><div className="scard-sub">in scope</div></div>
+            <div className="scard r"><div className="scard-lbl">🔴 Critical</div><div className="scard-val">{st.red}</div><div className="scard-sub">immediate action</div></div>
+            <div className="scard a"><div className="scard-lbl">🟡 Elevated</div><div className="scard-val">{st.amber}</div><div className="scard-sub">remediate soon</div></div>
+            <div className="scard g"><div className="scard-lbl">🟢 Managed</div><div className="scard-val">{st.green}</div><div className="scard-sub">within thresholds</div></div>
+            <div className="scard c"><div className="scard-lbl">Cisco CVEs</div><div className="scard-val">{st.cisco}</div></div>
+            <div className="scard p"><div className="scard-lbl">Palo Alto CVEs</div><div className="scard-val">{st.palo}</div></div>
+          </div>
+
+          {estate.length===0&&(
+            <div className="warn-banner">
+              <span style={{color:'var(--amber)',fontSize:20}}>⚠</span>
+              <div>
+                <div style={{fontSize:12,color:'var(--amber)',fontWeight:600,marginBottom:2}}>No estate configured</div>
+                <div style={{fontSize:11,color:'var(--text2)'}}>
+                  <span style={{color:'var(--accent)',cursor:'pointer'}} onClick={()=>setTab('estate')}>Add devices in Estate →</span>
+                  {' '}then{' '}
+                  <span style={{color:'var(--accent)',cursor:'pointer'}} onClick={()=>setTab('api')}>sync CVEs from NVD →</span>
+                </div>
+              </div>
+            </div>
+          )}
+
+          <div className="filters">
+            <span className="flabel">Filter:</span>
+            <input type="text" placeholder="Search CVE ID or title…" value={fSearch} onChange={e=>setFSearch(e.target.value)}/>
+            <select value={fVendor} onChange={e=>setFVendor(e.target.value)}>
+              <option value="all">All Vendors</option><option value="cisco">Cisco</option><option value="palo">Palo Alto</option>
+            </select>
+            <select value={fRag} onChange={e=>setFRag(e.target.value)}>
+              <option value="all">All RAG</option><option value="RED">🔴 Red</option><option value="AMBER">🟡 Amber</option><option value="GREEN">🟢 Green</option>
+            </select>
+            <select value={fModel} onChange={e=>setFModel(e.target.value)}>
+              <option value="all">All Models</option>{allModels.map(m=><option key={m}>{m}</option>)}
+            </select>
+            <select value={fVersion} onChange={e=>setFVersion(e.target.value)}>
+              <option value="all">All Versions</option>{allVersions.map(v=><option key={v}>{v}</option>)}
+            </select>
+            <button className="btn" onClick={()=>{setFVendor('all');setFRag('all');setFModel('all');setFVersion('all');setFSearch('');}}>Clear</button>
+            <div style={{marginLeft:'auto',display:'flex',gap:8}}>
+              <button className="btn" onClick={()=>setModal('csvCve')}>↑ Import CSV</button>
+              <button className="btn pri" onClick={()=>setModal('addCve')}>+ Add CVE</button>
+            </div>
+          </div>
+
+          <div className="twrap">
+            <div className="thead cve-grid" style={{display:'grid',gridTemplateColumns:'145px 80px 115px 1fr 58px 108px 78px 95px 140px',padding:'9px 14px',borderBottom:'1px solid var(--border)',background:'var(--surface2)'}}>
+              <div className="th">CVE ID</div><div className="th">Vendor</div><div className="th">Model</div><div className="th">Title</div>
+              <div className="th">CVSS</div><div className="th">Published</div><div className="th">Age</div><div className="th">RAG</div><div className="th">Estate / Flags</div>
+            </div>
+            {filtered.length===0&&<div className="empty">{cves.length===0?'No CVE data — add devices to estate then sync from NVD (API / Sync tab)':'No CVEs match current filters'}</div>}
+            {filtered.map(c=>(
+              <div key={c.id} className="trow" style={{display:'grid',gridTemplateColumns:'145px 80px 115px 1fr 58px 108px 78px 95px 140px',cursor:'pointer'}}
+                onClick={()=>setSelCve(cves.find(x=>x.id===c.id))}>
+                <div><span className="cve-id">{c.id}</span>{c.override_rag&&<span className="chip override" style={{fontSize:8,marginLeft:3}}>OVR</span>}</div>
+                <div><VB v={c.vendor}/></div>
+                <div style={{fontSize:10,color:'var(--text2)'}}>{c.affected_models?.[0]}{c.affected_models?.length>1?` +${c.affected_models.length-1}`:''}</div>
+                <div className="desc">{c.title}</div>
+                <div className={cc(c.cvss)}>{c.cvss||'—'}</div>
+                <div style={{fontSize:11,color:'var(--text2)'}}>{c.published||'—'}</div>
+                <div className={c.days!=null?dc(c.days):''}>{c.days!=null?`${c.days}d`:'—'}</div>
+                <div><Rag v={c.rag}/></div>
+                <div style={{display:'flex',gap:4,flexWrap:'wrap',alignItems:'center'}}>
+                  {c.hit>0?<span style={{fontSize:11,color:c.hit>3?'var(--red)':'var(--amber)'}}>⚠ {c.hit} device{c.hit!==1?'s':''}</span>:<span style={{fontSize:11,color:'var(--text3)'}}>—</span>}
+                  {c.exploited&&<span className="chip exploit">EXP</span>}
+                  {!c.patch_available&&<span className="chip nopatch">NO PATCH</span>}
+                </div>
+              </div>
+            ))}
+          </div>
+          <div style={{marginTop:8,fontSize:10,color:'var(--text3)',display:'flex',gap:16}}>
+            <span>Showing {filtered.length} of {cves.length} CVEs</span>
+            <span>NVD: {cves.filter(c=>c.source==='nvd').length} · Manual: {cves.filter(c=>c.source==='manual').length}</span>
+            <span>Sorted: RAG severity → CVSS</span>
+          </div>
+        </>}
+
+        {/* ── ESTATE ── */}
+        {tab==='estate'&&<>
+          <div style={{display:'flex',gap:10,marginBottom:20,alignItems:'flex-start'}}>
+            <div>
+              <div style={{fontFamily:'Syne',fontSize:18,fontWeight:700,color:'var(--text)'}}>Network Estate</div>
+              <div style={{fontSize:11,color:'var(--text2)',marginTop:3}}>{estate.length} devices · {est.cisco} Cisco · {est.palo} Palo Alto · {est.sites} site{est.sites!==1?'s':''}</div>
+            </div>
+            <div style={{marginLeft:'auto',display:'flex',gap:8}}>
+              <button className="btn" onClick={()=>setModal('csvEstate')}>↑ Import CSV</button>
+              <button className="btn pri" onClick={()=>setModal('addDevice')}>+ Add Device</button>
+            </div>
+          </div>
+          <div style={{display:'grid',gridTemplateColumns:'repeat(4,1fr)',gap:10,marginBottom:20}}>
+            <div className="scard c"><div className="scard-lbl">Cisco</div><div className="scard-val">{est.cisco}</div><div className="scard-sub">devices</div></div>
+            <div className="scard p"><div className="scard-lbl">Palo Alto</div><div className="scard-val">{est.palo}</div><div className="scard-sub">devices</div></div>
+            <div className="scard t"><div className="scard-lbl">Sites</div><div className="scard-val">{est.sites}</div></div>
+            <div className="scard a"><div className="scard-lbl">CVE Exposed</div><div className="scard-val">{est.exposed}</div><div className="scard-sub">devices affected</div></div>
+          </div>
+          {estate.length===0&&<div className="twrap"><div className="empty">No devices yet. Add a device or import a CSV to get started.</div></div>}
+          {estate.length>0&&(
+            <div className="twrap">
+              <div style={{display:'grid',gridTemplateColumns:'90px 135px 160px 175px 95px 110px 90px 1fr',padding:'9px 14px',borderBottom:'1px solid var(--border)',background:'var(--surface2)'}}>
+                <div className="th">Vendor</div><div className="th">Model</div><div className="th">Hostname</div><div className="th">Version</div>
+                <div className="th">Type</div><div className="th">Site</div><div className="th">Worst RAG</div><div className="th">CVEs / Actions</div>
+              </div>
+              {estate.map(d=>{
+                const dCves=enriched.filter(c=>c.vendor===d.vendor&&c.affected_models?.includes(d.model)&&c.affected_versions?.includes(d.version));
+                const worst=dCves.find(c=>c.rag==='RED')?'RED':dCves.find(c=>c.rag==='AMBER')?'AMBER':dCves.length?'GREEN':null;
+                return(
+                  <div key={d.id} className="trow" style={{display:'grid',gridTemplateColumns:'90px 135px 160px 175px 95px 110px 90px 1fr',cursor:'default'}}>
+                    <div><VB v={d.vendor}/></div>
+                    <div style={{fontSize:11}}>{d.model}</div>
+                    <div style={{color:'var(--accent)',fontSize:12}}>{d.hostname}</div>
+                    <div><span className="tag">{d.version}</span></div>
+                    <div style={{fontSize:11,color:'var(--text2)'}}>{d.type}</div>
+                    <div style={{fontSize:11,color:'var(--text2)'}}>{d.site||'—'}</div>
+                    <div>{worst?<Rag v={worst}/>:<span style={{color:'var(--text3)',fontSize:11}}>—</span>}</div>
+                    <div style={{display:'flex',gap:8,alignItems:'center'}}>
+                      {dCves.length>0&&<span style={{fontSize:10,color:'var(--text3)'}}>{dCves.length} CVE{dCves.length!==1?'s':''}</span>}
+                      <button className="btn sm" onClick={()=>syncNvd([d])} disabled={syncing}>↻ Sync</button>
+                      <button className="btn sm red" onClick={()=>delDevice(d.id)}>Remove</button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </>}
+
+        {/* ── API / SYNC ── */}
+        {tab==='api'&&<>
+          <div style={{fontFamily:'Syne',fontSize:18,fontWeight:700,color:'var(--text)',marginBottom:4}}>API Configuration & Sync</div>
+          <div style={{fontSize:11,color:'var(--text2)',marginBottom:20}}>Live CVE data from NIST NVD. Cisco PSIRT and Palo Alto Security API will be added when a backend proxy is deployed.</div>
+
+          <div className="api-row">
+            {[{dot:'ok',name:'NIST NVD API v2',detail:'services.nvd.nist.gov · Free · No auth required',status:'ACTIVE',sc:'var(--green)'},
+              {dot:'err',name:'Cisco PSIRT API',detail:'apiconsole.cisco.com · Requires OAuth 2.0',status:'NOT CONFIGURED — Planned v2',sc:'var(--red)'},
+              {dot:'err',name:'Palo Alto Security API',detail:'security.paloaltonetworks.com',status:'NOT CONFIGURED — Planned v2',sc:'var(--red)'}
+            ].map(a=>(
+              <div className="api-card" key={a.name}>
+                <div className={`api-dot ${a.dot}`}/>
+                <div style={{flex:1}}>
+                  <div className="api-name">{a.name}</div>
+                  <div className="api-detail">{a.detail}</div>
+                  <div className="api-detail" style={{color:a.sc,marginTop:2}}>{a.status}</div>
+                </div>
+              </div>
+            ))}
+          </div>
+
+          <div className="panel">
+            <div className="ptitle">NVD API Key (Optional)</div>
+            <div style={{fontSize:11,color:'var(--text2)',marginBottom:12,lineHeight:1.9}}>
+              <strong style={{color:'var(--text)'}}>Without key:</strong> 5 requests / 30 seconds (may be slow for large estates).<br/>
+              <strong style={{color:'var(--text)'}}>With free key:</strong> 50 requests / 30 seconds. Free registration at{' '}
+              <a href="https://nvd.nist.gov/developers/request-an-api-key" target="_blank" style={{color:'var(--accent)'}}>nvd.nist.gov/developers</a>.
+            </div>
+            <div style={{display:'flex',gap:10,alignItems:'center'}}>
+              <input type="password" placeholder="Paste NVD API key (optional — saves to localStorage)" value={nvdKey}
+                onChange={e=>setNvdKey(e.target.value)} style={{flex:1,maxWidth:420}}/>
+              <button className="btn pri" onClick={()=>toast('API key saved to browser storage')}>Save Key</button>
+              {nvdKey&&<button className="btn red" onClick={()=>{setNvdKey('');toast('API key cleared','warn');}}>Clear</button>}
+            </div>
+            <div style={{fontSize:10,color:'var(--text3)',marginTop:8}}>
+              Key stored in browser localStorage only — sent exclusively to nvd.nist.gov
+            </div>
+          </div>
+
+          <div className="panel">
+            <div className="ptitle">Sync Controls</div>
+            {estate.length===0&&<div style={{fontSize:11,color:'var(--amber)',marginBottom:14}}>⚠ Add devices to estate before syncing.</div>}
+
+            {syncing&&prog.total>0&&(
+              <div className="prog-wrap" style={{marginBottom:16}}>
+                <div className="prog-label">Syncing: {prog.label}</div>
+                <div className="prog-bar-bg"><div className="prog-bar-fill" style={{width:`${(prog.done/prog.total)*100}%`}}/></div>
+                <div className="prog-status">{prog.done} of {prog.total} devices · Rate: {nvdKey?'50':'5'} req/30s</div>
+              </div>
+            )}
+
+            <div style={{display:'flex',gap:10,flexWrap:'wrap',marginBottom:16}}>
+              <button className="btn pri" onClick={()=>syncNvd()} disabled={syncing||estate.length===0}>{syncing?'↻ Syncing…':'↻ Sync All Devices'}</button>
+              <button className="btn" onClick={()=>syncNvd(estate.filter(d=>d.vendor==='cisco'))} disabled={syncing||!estate.some(d=>d.vendor==='cisco')}>↻ Cisco Only</button>
+              <button className="btn" onClick={()=>syncNvd(estate.filter(d=>d.vendor==='palo'))} disabled={syncing||!estate.some(d=>d.vendor==='palo')}>↻ Palo Alto Only</button>
+            </div>
+
+            <div style={{fontSize:11,color:'var(--text2)',marginBottom:14,lineHeight:1.9,background:'var(--surface2)',border:'1px solid var(--border)',padding:'12px 14px'}}>
+              <strong style={{color:'var(--text)'}}>How sync works:</strong> For each estate device, NVD is queried using the product keyword mapped to that model (e.g. <em>pan-os</em>, <em>adaptive_security_appliance_software</em>). Results are stored in localStorage and matched against your estate to show which devices are affected. Manual CVEs and RAG overrides are always preserved across syncs.<br/><br/>
+              <strong style={{color:'var(--text)'}}>Estimated time:</strong> {estate.length} devices × {nvdKey?'~0.7s':'~6.5s'} per device = ~{nvdKey?Math.ceil(estate.length*0.7):Math.ceil(estate.length*6.5)}s
+              {!nvdKey&&<span style={{color:'var(--amber)'}}> — add an NVD API key to sync ~9× faster</span>}
+            </div>
+
+            <div style={{fontSize:10,color:'var(--text3)',letterSpacing:'1px',textTransform:'uppercase',marginBottom:6}}>Sync Log</div>
+            <div className="sync-log" ref={logRef}>
+              {syncLog.length===0&&<span style={{color:'var(--text3)'}}>No sync activity yet.</span>}
+              {syncLog.map((l,i)=>(
+                <div key={i} className={`l${l.level}`}>[{l.ts}] {l.msg}</div>
+              ))}
+            </div>
+            {syncLog.length>0&&<button className="btn sm" style={{marginTop:8}} onClick={()=>setSyncLog([])}>Clear Log</button>}
+          </div>
+
+          <div className="panel" style={{opacity:.7}}>
+            <div className="ptitle">Cisco PSIRT — Future Integration</div>
+            <div style={{fontSize:11,color:'var(--text2)',lineHeight:1.9}}>
+              Cisco PSIRT OAuth requires client credentials kept server-side, so it cannot run from a static GitHub Pages site.<br/>
+              <strong style={{color:'var(--text)'}}>When you move to Render + Node.js backend:</strong> A lightweight Express proxy will authenticate with Cisco, query the PSIRT advisory API by product/version, and return results to the frontend. This gives more precise version-to-advisory matching.<br/>
+              Register at: <a href="https://apiconsole.cisco.com" target="_blank" style={{color:'var(--accent)'}}>apiconsole.cisco.com</a>
+            </div>
+          </div>
+        </>}
+
+        {/* ── THRESHOLDS ── */}
+        {tab==='thresholds'&&<>
+          <div style={{fontFamily:'Syne',fontSize:18,fontWeight:700,color:'var(--text)',marginBottom:4}}>RAG Thresholds</div>
+          <div style={{fontSize:11,color:'var(--text2)',marginBottom:20}}>CVSS and age use OR logic — either condition alone triggers the status. Changes apply immediately across the dashboard.</div>
+          <div className="tgrid" style={{marginBottom:20}}>
+            {[{l:'RED',sub:'Immediate action required',ck:'redCvss',dk:'redDays',col:'var(--red)'},
+              {l:'AMBER',sub:'Remediate within SLA',ck:'amberCvss',dk:'amberDays',col:'var(--amber)'},
+              {l:'GREEN',sub:'Automatically applied',ck:null,dk:null,col:'var(--green)'}
+            ].map(t=>(
+              <div key={t.l} className="tcard" style={{borderTop:`2px solid ${t.col}`}}>
+                <div className="tcard-title" style={{color:t.col}}>{t.l}</div>
+                <div className="tcard-sub">{t.sub}</div>
+                {t.ck?(
+                  <>
+                    <div className="trow-inp"><span className="tlbl">CVSS Score ≥</span>
+                      <input type="number" min="0" max="10" step="0.1" value={thresh[t.ck]}
+                        onChange={e=>setThresh(p=>({...p,[t.ck]:parseFloat(e.target.value)||0}))}/>
+                    </div>
+                    <div className="trow-inp"><span className="tlbl">Days unpatched ≥</span>
+                      <input type="number" min="0" max="730" value={thresh[t.dk]}
+                        onChange={e=>setThresh(p=>({...p,[t.dk]:parseInt(e.target.value)||0}))}/>
+                    </div>
+                  </>
+                ):(
+                  <div style={{fontSize:11,color:'var(--text3)',fontStyle:'italic',lineHeight:1.8}}>
+                    CVSS &lt; {thresh.amberCvss} AND unpatched &lt; {thresh.amberDays} days.<br/>No threshold input needed.
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+          <div className="panel">
+            <div className="ptitle">Current Rules</div>
+            <div style={{fontSize:12,color:'var(--text2)',lineHeight:2.4}}>
+              🔴 <strong style={{color:'var(--red)'}}>RED</strong> — CVSS ≥ {thresh.redCvss} <em style={{color:'var(--text3)'}}>or</em> unpatched ≥ {thresh.redDays} days<br/>
+              🟡 <strong style={{color:'var(--amber)'}}>AMBER</strong> — CVSS ≥ {thresh.amberCvss} <em style={{color:'var(--text3)'}}>or</em> unpatched ≥ {thresh.amberDays} days (and not Red)<br/>
+              🟢 <strong style={{color:'var(--green)'}}>GREEN</strong> — CVSS &lt; {thresh.amberCvss} AND unpatched &lt; {thresh.amberDays} days<br/>
+              <span style={{fontSize:10,color:'var(--text3)'}}>Manual RAG overrides always take precedence. Thresholds auto-saved to localStorage.</span>
+            </div>
+            <div style={{marginTop:14}}>
+              <button className="btn" onClick={()=>{setThresh(DEF_THRESH);toast('Thresholds reset to defaults','warn');}}>Reset to Defaults</button>
+            </div>
+          </div>
+        </>}
+
+      </div>
+
+      {/* MODALS */}
+      {selCve&&<CveDetail cve={selCve} estate={estate} thresh={thresh} onClose={()=>setSelCve(null)} onOverride={handleOverride}/>}
+      {modal==='addDevice'&&<AddDevice onClose={()=>setModal(null)} onAdd={addDevice}/>}
+      {modal==='addCve'&&<AddCve onClose={()=>setModal(null)} onAdd={addCve}/>}
+      {modal==='csvEstate'&&<CsvImport type="estate" onClose={()=>setModal(null)} onImport={csvEstate}/>}
+      {modal==='csvCve'&&<CsvImport type="cve" onClose={()=>setModal(null)} onImport={csvCve}/>}
+      <Toasts list={toasts}/>
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById('root')).render(<App/>);
+</script>
+</body>
+</html>
